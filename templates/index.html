@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuAI - Professional PDF Question Answering</title>
+    <meta name="description" content="Transform your PDF documents into intelligent insights. Ask questions and get accurate answers using advanced AI technology.">
+    
+    <!-- Preload critical resources -->
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" as="style">
+    
+    <!-- External Stylesheets -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Custom Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231E40AF'><path d='M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z'/></svg>">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+            <a href="#" class="navbar-brand">
+                <div class="navbar-brand-icon">
+                    <i class="fas fa-file-pdf"></i>
+                </div>
+                DocuAI
+            </a>
+            
+            <div class="navbar-center">
+                <span class="text-secondary">PDF Question Answering</span>
+            </div>
+            
+            <div class="navbar-actions">
+                <div class="navbar-icon" title="Settings" onclick="openSettings()">
+                    <i class="fas fa-cog"></i>
+                </div>
+                <div class="navbar-icon" title="Help">
+                    <i class="fas fa-question-circle"></i>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel -->
+            <div class="left-panel">
+                <div class="left-panel-header">
+                    <h2 class="left-panel-title">Document Processing</h2>
+                    <p class="left-panel-subtitle">Upload PDFs and ask questions about their content</p>
+                </div>
+                
+                <div class="left-panel-content">
+                    <!-- Flash Messages -->
+                    {% with messages = get_flashed_messages() %}
+                        {% if messages %}
+                            {% for message in messages %}
+                                <div class="alert alert-success">
+                                    <i class="fas fa-check-circle alert-icon"></i>
+                                    <span>{{ message }}</span>
+                                    <button class="alert-close" onclick="this.parentElement.style.display='none'">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+
+                    <!-- Upload Section -->
+                    <div class="upload-section" id="uploadSection">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <div class="upload-text">Drop PDF files here</div>
+                        <div class="upload-subtext">or click to browse files</div>
+                        
+                        <form action="/upload" method="post" enctype="multipart/form-data" id="uploadForm">
+                            <input type="file" id="fileInput" name="files" multiple accept=".pdf" class="file-input" required>
+                        </form>
+                        
+                        <div class="file-preview" id="filePreview"></div>
+                        
+                        <div class="progress hidden" id="uploadProgress">
+                            <div class="progress-bar" id="progressBar"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Process Button (Outside Upload Section) -->
+                    <button type="submit" form="uploadForm" class="btn btn-primary btn-lg" id="processBtn">
+                        <i class="fas fa-cogs"></i>
+                        Process Documents
+                    </button>
+
+                    <!-- Question Section -->
+                    <div class="question-section">
+                        <label for="question" class="question-label">Ask a Question</label>
+                        <textarea 
+                            id="question" 
+                            name="question" 
+                            class="question-input" 
+                            placeholder="What is the main topic discussed in the document? What are the key findings? Summarize the conclusions..."
+                            required
+                        ></textarea>
+                        
+                        <div class="question-suggestions">
+                            <div class="suggestions-label">Quick suggestions:</div>
+                            <div class="suggestion-tags">
+                                <span class="suggestion-tag" onclick="setQuestion('What is the main topic?')">What is the main topic?</span>
+                                <span class="suggestion-tag" onclick="setQuestion('Summarize the key points')">Summarize the key points</span>
+                                <span class="suggestion-tag" onclick="setQuestion('What are the conclusions?')">What are the conclusions?</span>
+                                <span class="suggestion-tag" onclick="setQuestion('Explain the methodology')">Explain the methodology</span>
+                            </div>
+                        </div>
+                        
+                        <button type="button" class="btn btn-primary btn-lg mt-3" id="askBtn">
+                            <i class="fas fa-search"></i>
+                            Get Answer
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <div class="right-panel-header">
+                    <h2 class="right-panel-title">AI Response</h2>
+                    <p class="right-panel-subtitle">Intelligent answers from your documents</p>
+                </div>
+                
+                <div class="right-panel-content">
+                    <div class="response-area">
+                        <div class="response-header">
+                            <h3 class="response-title">Answer</h3>
+                            <div class="response-actions">
+                                <button class="btn btn-secondary btn-sm" id="clearBtn" onclick="clearResponse()">
+                                    <i class="fas fa-trash"></i>
+                                    Clear
+                                </button>
+                                <button class="btn btn-secondary btn-sm" id="copyBtn" onclick="copyResponse()">
+                                    <i class="fas fa-copy"></i>
+                                    Copy
+                                </button>
+                                <button class="btn btn-secondary btn-sm" id="exportBtn" onclick="exportResponse()">
+                                    <i class="fas fa-download"></i>
+                                    Export
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="response-content" id="responseContent">
+                            <div class="response-empty">
+                                <div class="response-empty-icon">
+                                    <i class="fas fa-robot"></i>
+                                </div>
+                                <div class="response-empty-text">Ready to Answer</div>
+                                <div class="response-empty-subtext">Upload documents and ask questions to get started</div>
+                            </div>
+                        </div>
+                        
+                        <div class="loading hidden" id="loading">
+                            <div class="spinner"></div>
+                            <div class="loading-text">Processing your question...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay hidden" id="settingsModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    <i class="fas fa-cog"></i>
+                    Settings
+                </h3>
+                <button class="modal-close" onclick="closeSettings()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="settings-section">
+                    <h4 class="settings-section-title">API Configuration</h4>
+                    <p class="settings-section-description">Configure your Google Gemini API key for document processing</p>
+                    
+                    <div class="form-group">
+                        <label for="apiKey" class="form-label">Google Gemini API Key</label>
+                        <div class="input-group">
+                            <input 
+                                type="password" 
+                                id="apiKey" 
+                                class="form-control" 
+                                placeholder="Enter your Google Gemini API key"
+                                value=""
+                            >
+                            <button type="button" class="btn btn-secondary" onclick="toggleApiKeyVisibility()">
+                                <i class="fas fa-eye" id="apiKeyToggleIcon"></i>
+                            </button>
+                        </div>
+                        <div class="form-help">
+                            <i class="fas fa-info-circle"></i>
+                            Your API key is stored locally and never shared. Get your key from 
+                            <a href="https://makersuite.google.com/app/apikey" target="_blank" class="text-primary">Google AI Studio</a>
+                        </div>
+                    </div>
+                    
+                    <div class="api-status" id="apiStatus">
+                        <div class="status-indicator">
+                            <i class="fas fa-circle"></i>
+                            <span>API key not configured</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="settings-section">
+                    <h4 class="settings-section-title">Application Settings</h4>
+                    
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="autoProcess" checked>
+                            <span class="checkbox-custom"></span>
+                            Auto-process documents after upload
+                        </label>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="saveHistory" checked>
+                            <span class="checkbox-custom"></span>
+                            Save conversation history
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeSettings()">
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                    <i class="fas fa-save"></i>
+                    Save Settings
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // File upload handling
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInput = document.getElementById('fileInput');
+        const filePreview = document.getElementById('filePreview');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressBar = document.getElementById('progressBar');
+        const processBtn = document.getElementById('processBtn');
+
+        // Drag and drop functionality
+        uploadSection.addEventListener('click', () => fileInput.click());
+        uploadSection.addEventListener('dragover', handleDragOver);
+        uploadSection.addEventListener('dragleave', handleDragLeave);
+        uploadSection.addEventListener('drop', handleDrop);
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            fileInput.files = files;
+            updateFilePreview();
+        }
+
+        fileInput.addEventListener('change', updateFilePreview);
+
+        function updateFilePreview() {
+            const files = fileInput.files;
+            filePreview.innerHTML = '';
+            
+            if (files.length > 0) {
+                Array.from(files).forEach(file => {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item';
+                    fileItem.innerHTML = `
+                        <i class="fas fa-file-pdf file-icon"></i>
+                        <div class="file-info">
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-size">${formatFileSize(file.size)}</div>
+                        </div>
+                        <button type="button" class="file-remove" onclick="removeFile(this)">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    `;
+                    filePreview.appendChild(fileItem);
+                });
+                
+                uploadSection.querySelector('.upload-text').textContent = `${files.length} file(s) selected`;
+                uploadSection.querySelector('.upload-subtext').textContent = 'Click to change files';
+            } else {
+                uploadSection.querySelector('.upload-text').textContent = 'Drop PDF files here';
+                uploadSection.querySelector('.upload-subtext').textContent = 'or click to browse files';
+            }
+        }
+
+        function removeFile(button) {
+            const fileItem = button.closest('.file-item');
+            fileItem.remove();
+            
+            // Update file input
+            const dt = new DataTransfer();
+            const files = Array.from(fileInput.files);
+            const fileName = fileItem.querySelector('.file-name').textContent;
+            files.forEach(file => {
+                if (file.name !== fileName) {
+                    dt.items.add(file);
+                }
+            });
+            fileInput.files = dt.files;
+            updateFilePreview();
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Question handling
+        const questionInput = document.getElementById('question');
+        const askBtn = document.getElementById('askBtn');
+        const responseContent = document.getElementById('responseContent');
+        const loading = document.getElementById('loading');
+
+        function setQuestion(question) {
+            questionInput.value = question;
+            questionInput.focus();
+        }
+
+        askBtn.addEventListener('click', async function() {
+            const question = questionInput.value.trim();
+            if (!question) return;
+
+            // Get API key from localStorage
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) {
+                displayError('Please configure your API key in settings first.');
+                return;
+            }
+
+            // Show loading
+            loading.classList.remove('hidden');
+            responseContent.innerHTML = '';
+            
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        question: question,
+                        api_key: apiKey
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    displayResponse(data.answer);
+                } else {
+                    displayError(data.error);
+                }
+            } catch (error) {
+                displayError('Network error. Please try again.');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        });
+
+        function displayResponse(answer) {
+            responseContent.innerHTML = `
+                <div class="response-text fade-in-up">${formatResponse(answer)}</div>
+            `;
+        }
+
+        function clearResponse() {
+            const responseContent = document.getElementById('responseContent');
+            
+            // Add fade out animation
+            responseContent.style.animation = 'fadeOut 0.3s ease-out';
+            
+            setTimeout(() => {
+                responseContent.innerHTML = `
+                    <div class="response-empty fade-in-up">
+                        <div class="response-empty-icon">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="response-empty-text">Ready to Answer</div>
+                        <div class="response-empty-subtext">Upload documents and ask questions to get started</div>
+                    </div>
+                `;
+                responseContent.style.animation = '';
+            }, 300);
+            
+            showToast('Response cleared');
+        }
+
+        function displayError(error) {
+            responseContent.innerHTML = `
+                <div class="alert alert-error">
+                    <i class="fas fa-exclamation-circle alert-icon"></i>
+                    <span>Error: ${error}</span>
+                </div>
+            `;
+        }
+
+        function formatResponse(text) {
+            // Remove markdown formatting and convert to plain text
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '$1')  // Remove bold markdown
+                .replace(/\*(.*?)\*/g, '$1')        // Remove italic markdown
+                .replace(/`(.*?)`/g, '$1')          // Remove code markdown
+                .replace(/#{1,6}\s+/g, '')          // Remove headers
+                .replace(/^\s*[-*+]\s+/gm, '• ')    // Convert list items to bullets
+                .replace(/^\s*\d+\.\s+/gm, '')      // Remove numbered list formatting
+                .replace(/\n\n/g, '</p><p>')        // Convert double newlines to paragraphs
+                .replace(/\n/g, '<br>')            // Convert single newlines to line breaks
+                .replace(/^/, '<p>')               // Start with paragraph tag
+                .replace(/$/, '</p>');            // End with paragraph tag
+        }
+
+        function copyResponse() {
+            const responseText = responseContent.querySelector('.response-text');
+            if (responseText) {
+                navigator.clipboard.writeText(responseText.textContent);
+                showToast('Response copied to clipboard');
+            }
+        }
+
+        function exportResponse() {
+            const responseText = responseContent.querySelector('.response-text');
+            if (responseText) {
+                const blob = new Blob([responseText.textContent], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'response.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('Response exported');
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'alert alert-success';
+            toast.style.position = 'fixed';
+            toast.style.top = '20px';
+            toast.style.right = '20px';
+            toast.style.zIndex = '1000';
+            toast.innerHTML = `
+                <i class="fas fa-check-circle alert-icon"></i>
+                <span>${message}</span>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        // Form submission handling
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            const files = fileInput.files;
+            if (files.length === 0) {
+                e.preventDefault();
+                showToast('Please select at least one PDF file');
+                return;
+            }
+            
+            // Check if API key is configured
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) {
+                e.preventDefault();
+                showToast('Please configure your API key in settings first.');
+                openSettings();
+                return;
+            }
+            
+            // Show progress
+            uploadProgress.classList.remove('hidden');
+            processBtn.disabled = true;
+            processBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            
+            // Simulate progress
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 30;
+                if (progress > 90) progress = 90;
+                progressBar.style.width = progress + '%';
+            }, 200);
+            
+            // Reset after form submission
+            setTimeout(() => {
+                clearInterval(interval);
+                progressBar.style.width = '100%';
+                setTimeout(() => {
+                    uploadProgress.classList.add('hidden');
+                    processBtn.disabled = false;
+                    processBtn.innerHTML = '<i class="fas fa-cogs"></i> Process Documents';
+                    progressBar.style.width = '0%';
+                }, 1000);
+            }, 2000);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                if (questionInput === document.activeElement) {
+                    askBtn.click();
+                }
+            }
+            if (e.key === 'Escape') {
+                closeSettings();
+            }
+        });
+
+        // Settings Modal Functions
+        function openSettings() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            
+            // Load saved settings
+            loadSettings();
+        }
+
+        function closeSettings() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function toggleApiKeyVisibility() {
+            const apiKeyInput = document.getElementById('apiKey');
+            const toggleIcon = document.getElementById('apiKeyToggleIcon');
+            
+            if (apiKeyInput.type === 'password') {
+                apiKeyInput.type = 'text';
+                toggleIcon.classList.remove('fa-eye');
+                toggleIcon.classList.add('fa-eye-slash');
+            } else {
+                apiKeyInput.type = 'password';
+                toggleIcon.classList.remove('fa-eye-slash');
+                toggleIcon.classList.add('fa-eye');
+            }
+        }
+
+        function loadSettings() {
+            // Load API key from localStorage
+            const savedApiKey = localStorage.getItem('gemini_api_key');
+            if (savedApiKey) {
+                document.getElementById('apiKey').value = savedApiKey;
+                updateApiStatus('success', 'API key configured');
+            } else {
+                updateApiStatus('warning', 'API key not configured');
+            }
+            
+            // Load other settings
+            const autoProcess = localStorage.getItem('auto_process') !== 'false';
+            const saveHistory = localStorage.getItem('save_history') !== 'false';
+            
+            document.getElementById('autoProcess').checked = autoProcess;
+            document.getElementById('saveHistory').checked = saveHistory;
+        }
+
+        function saveSettings() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const autoProcess = document.getElementById('autoProcess').checked;
+            const saveHistory = document.getElementById('saveHistory').checked;
+            
+            // Save to localStorage
+            if (apiKey) {
+                localStorage.setItem('gemini_api_key', apiKey);
+                updateApiStatus('success', 'API key saved successfully');
+            } else {
+                localStorage.removeItem('gemini_api_key');
+                updateApiStatus('warning', 'API key not configured');
+            }
+            
+            localStorage.setItem('auto_process', autoProcess);
+            localStorage.setItem('save_history', saveHistory);
+            
+            showToast('Settings saved successfully');
+            
+            // Close modal after a short delay
+            setTimeout(() => {
+                closeSettings();
+            }, 1000);
+        }
+
+        function updateApiStatus(status, message) {
+            const statusElement = document.getElementById('apiStatus').querySelector('.status-indicator');
+            statusElement.className = `status-indicator status-${status}`;
+            statusElement.querySelector('span').textContent = message;
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('settingsModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeSettings();
+            }
+        });
+    </script>
+</body>
+</html>
